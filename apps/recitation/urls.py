@@ -1,0 +1,8 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('soumettre/',           views.SoumettreRecitationView.as_view(),  name='soumettre'),
+    path('<int:pk>/valider/',    views.ValiderRecitationView.as_view(),     name='valider'),
+    path('eleve/<int:eleve_id>/', views.ListeRecitationsView.as_view(),    name='liste-recitations'),
+] 
