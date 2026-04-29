@@ -199,3 +199,53 @@ REDOC_SETTINGS = {
     'HIDE_HOSTNAME': False,
     'EXPAND_RESPONSES': 'all',
 }
+LANGUAGES = [
+    ('ar', 'العربية'),
+    ('fr', 'Français'),
+]
+LANGUAGE_CODE = 'ar'
+
+# ── Channels + Redis ──────────────────────────────────────────────────────────
+INSTALLED_APPS += ['channels']
+
+ASGI_APPLICATION = 'config.asgi.application'
+
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    },
+}
+
+
+# ── Logging propre ────────────────────────────────────────────────────────────
+LOGGING = {
+    'version':            1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {message}',
+            'style':  '{',
+        },
+        'simple': {
+            'format': '{levelname} {message}',
+            'style':  '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class':     'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+        'file': {
+            'class':     'logging.FileHandler',
+            'filename':  BASE_DIR / 'logs' / 'mahdara.log',
+            'formatter': 'verbose',
+        },
+    },
+    'loggers': {
+        'django':          {'handlers': ['console', 'file'], 'level': 'INFO'},
+        'apps.recitation': {'handlers': ['console', 'file'], 'level': 'DEBUG'},
+        'apps.users':      {'handlers': ['console', 'file'], 'level': 'DEBUG'},
+        'channels':        {'handlers': ['console'],          'level': 'INFO'},
+    },
+}

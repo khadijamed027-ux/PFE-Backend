@@ -1,0 +1,36 @@
+ERROR 2026-04-25 18:07:54,728 log Internal Server Error: /api/auth/otp/verifier/
+Traceback (most recent call last):
+  File "C:\Users\HP\Downloads\mahdara_backend\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\HP\Downloads\mahdara_backend\venv\Lib\site-packages\django\utils\deprecation.py", line 136, in __call__
+    response = self.process_response(request, response)
+  File "C:\Users\HP\Downloads\mahdara_backend\venv\Lib\site-packages\django\middleware\security.py", line 47, in process_response
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    ^^^^^^^^^^^^^^^^
+AttributeError: 'coroutine' object has no attribute 'headers'
+INFO 2026-04-25 18:17:56,822 autoreload Watching for file changes with StatReloader
+INFO 2026-04-25 18:18:54,981 autoreload Watching for file changes with StatReloader
+WARNING 2026-04-25 18:22:21,495 log Bad Request: /api/auth/otp/verifier/
+WARNING 2026-04-25 18:22:21,496 basehttp "POST /api/auth/otp/verifier/ HTTP/1.1" 400 46
+INFO 2026-04-25 18:23:11,875 basehttp "POST /api/auth/otp/demander/ HTTP/1.1" 200 44
+INFO 2026-04-25 18:24:15,786 basehttp "POST /api/auth/otp/verifier/ HTTP/1.1" 200 711
+DEBUG 2026-04-25 18:59:05,500 ws_middleware [WS] User: 32400003
+DEBUG 2026-04-25 18:59:48,158 ws_middleware [WS] User: 32400003
+WARNING 2026-04-25 22:53:49,057 log Method Not Allowed: /api/auth/otp/demander/
+WARNING 2026-04-25 22:53:49,061 basehttp "GET /api/auth/otp/demander/ HTTP/1.1" 405 61
+WARNING 2026-04-25 22:55:25,145 log Bad Request: /api/auth/otp/verifier/
+WARNING 2026-04-25 22:55:25,146 basehttp "POST /api/auth/otp/verifier/ HTTP/1.1" 400 46
+INFO 2026-04-25 22:55:44,500 basehttp "POST /api/auth/otp/demander/ HTTP/1.1" 200 44
+INFO 2026-04-25 22:56:54,301 basehttp "POST /api/auth/otp/verifier/ HTTP/1.1" 200 711
+DEBUG 2026-04-25 22:58:40,881 ws_middleware [WS] User: 32400003
+DEBUG 2026-04-25 22:58:56,613 ws_middleware [WS] User: 32400003
+DEBUG 2026-04-25 22:59:11,274 ws_middleware [WS] User: 32400003
+DEBUG 2026-04-25 23:00:25,605 ws_middleware [WS] User: 32400003
+DEBUG 2026-04-25 23:08:38,762 ws_middleware [WS] User: 32400003
+DEBUG 2026-04-25 23:09:28,412 ws_middleware [WS] User: 32400003
+DEBUG 2026-04-26 18:09:38,237 ws_middleware [WS] User: AnonymousUser
+INFO 2026-04-26 18:10:38,017 autoreload Watching for file changes with StatReloader
+DEBUG 2026-04-26 18:10:58,823 ws_middleware [WS] User: AnonymousUser
+DEBUG 2026-04-26 18:12:20,439 ws_middleware [WS] User: 32400003
+INFO 2026-04-27 18:11:35,841 autoreload Watching for file changes with StatReloader
+DEBUG 2026-04-27 18:20:20,291 ws_middleware [WS] User: 32400003

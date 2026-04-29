@@ -129,3 +129,51 @@ class PlanMemorisation(models.Model):
         self.prochain_rappel = timezone.now() + timedelta(days=self.intervalle_jours)
         self.save()
         return self.prochain_rappel
+
+
+class Tasbih(models.Model):
+    """المسبحة الرقمية"""
+    TYPE_CHOICES = [
+        ('SUBHANALLAH',   'سبحان الله'),
+        ('ALHAMDULILLAH', 'الحمد لله'),
+        ('ALLAHUAKBAR',   'الله أكبر'),
+        ('ASTAGHFIRULLAH','أستغفر الله'),
+        ('SALAWAT',       'الصلاة على النبي'),
+        ('CUSTOM',        'مخصص'),
+    ]
+    utilisateur  = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='tasbihs'
+    )
+    type_dhikr   = models.CharField(max_length=20, choices=TYPE_CHOICES,
+                                     default='SUBHANALLAH')
+    texte_custom = models.CharField(max_length=200, blank=True)
+    compte       = models.IntegerField(default=0)
+    objectif     = models.IntegerField(default=33)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    def get_type_dhikr_display(self):
+        return dict(self.TYPE_CHOICES).get(self.type_dhikr, self.type_dhikr)
+
+    class Meta:
+        unique_together = ['utilisateur', 'type_dhikr']
+        verbose_name = "مسبحة"
+
+
+class KhattmaEleve(models.Model):
+    """عداد ختمات القرآن — شرط: بالتسجيل الصوتي"""
+    eleve          = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='khattmat',
+        limit_choices_to={'role': 'ELEVE'}
+    )
+    numero_khattma = models.IntegerField(default=1)
+    date_debut     = models.DateTimeField(auto_now_add=True)
+    date_fin       = models.DateTimeField(null=True, blank=True)
+    complete       = models.BooleanField(default=False)
+    nb_sessions_vocales = models.IntegerField(default=0)
+    pourcentage    = models.FloatField(default=0.0)
+
+    class Meta:
+        verbose_name = "ختمة"
+        ordering = ['-date_debut']       

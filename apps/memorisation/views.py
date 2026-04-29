@@ -117,3 +117,87 @@ class ClassementMahdaraView(APIView):
             })
         classement.sort(key=lambda x: x['memorises'], reverse=True)
         return Response(classement)
+
+class ProgressionParentView(APIView):
+    """
+    GET /api/memorisation/parent/enfants/
+    Voir la progression de tous les enfants pour un Parent
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'PARENT':
+            return Response({'error': 'Réservé aux parents'}, status=403)
+
+        # Trouver les enfants du parent
+        from apps.finances.models import Paiement
+        eleves_ids = Paiement.objects.filter(
+            parent=request.user
+        ).values_list('eleve_id', flat=True).distinct()
+
+        eleves = Utilisateur.objects.filter(id__in=eleves_ids, role='ELEVE')
+
+        data = []
+        for eleve in eleves:
+            sessions   = Session.objects.filter(eleve=eleve)
+            memorises  = sessions.filter(statut='MEMORISE').count()
+            total_hizb = 60  # Coran complet = 60 hizb
+            pourcentage = round(memorises / total_hizb * 100, 1)
+
+            # Dernière session
+            derniere = sessions.order_by('-date').first()
+
+            # ختمات
+            from .models import KhattmaEleve
+            khattmat = KhattmaEleve.objects.filter(eleve=eleve)
+
+            data.append({
+                'eleve':           eleve.nom_complet,
+                'telephone':       eleve.telephone,
+                'hizb_memorises':  memorises,
+                'pourcentage_coran': pourcentage,
+                'barre_progression': '█' * int(pourcentage/10) + '░' * (10 - int(pourcentage/10)),
+                'derniere_session': {
+                    'sourate': derniere.sourate if derniere else '-',
+                    'date':    str(derniere.date) if derniere else '-',
+                    'statut':  derniere.statut if derniere else '-',
+                } if derniere else None,
+                'nb_khattmat':     khattmat.filter(complete=True).count(),
+                'sessions_vocales': Recitation.objects.filter(eleve=eleve).count(),
+            })
+
+        return Response({
+            'parent':  request.user.nom_complet,
+            'enfants': data,
+        })
+
+
+class KhattmaView(APIView):
+    """
+    GET /api/memorisation/eleve/{id}/khattmat/
+    Voir les ختمات d'un élève
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, eleve_id):
+        from .models import KhattmaEleve
+        try:
+            eleve = Utilisateur.objects.get(pk=eleve_id, role='ELEVE')
+        except Utilisateur.DoesNotExist:
+            return Response({'error': 'Élève introuvable'}, status=404)
+
+        khattmat = KhattmaEleve.objects.filter(eleve=eleve)
+        recitations = Recitation.objects.filter(eleve=eleve)
+
+        return Response({
+            'eleve':           eleve.nom_complet,
+            'nb_khattmat':     khattmat.filter(complete=True).count(),
+            'sessions_vocales': recitations.count(),
+            'khattmat': [{
+                'numero':    k.numero_khattma,
+                'complete':  k.complete,
+                'date_debut': str(k.date_debut),
+                'date_fin':   str(k.date_fin) if k.date_fin else '-',
+                'nb_sessions_vocales': k.nb_sessions_vocales,
+            } for k in khattmat],
+        })
