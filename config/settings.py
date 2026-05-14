@@ -7,12 +7,19 @@ from pathlib import Path
 from decouple import config
 from datetime import timedelta
 
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ── Sécurité ──────────────────────────────────────────────────────────────────
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-change-me-in-production')
 DEBUG      = config('DEBUG', default=True, cast=bool)
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*').split(',')
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '.ngrok-free.app',
+    '.ngrok-free.dev',
+    'legend-await-overthrow.ngrok-free.dev'
+]
 
 # ── Applications ──────────────────────────────────────────────────────────────
 INSTALLED_APPS = [
@@ -30,6 +37,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_filters',
     'drf_yasg',
+    
 
     'django_celery_beat',      # ← ajouter
     'django_celery_results',   # ← ajouter
@@ -47,13 +55,21 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+# CORS — géré manuellement pour ASGI
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'authorization',
+    'content-type',
+    'ngrok-skip-browser-warning',
 ]
 
 ROOT_URLCONF    = 'config.urls'
@@ -240,6 +256,7 @@ LOGGING = {
             'class':     'logging.FileHandler',
             'filename':  BASE_DIR / 'logs' / 'mahdara.log',
             'formatter': 'verbose',
+            'encoding':  'utf-8',
         },
     },
     'loggers': {
@@ -248,4 +265,5 @@ LOGGING = {
         'apps.users':      {'handlers': ['console', 'file'], 'level': 'DEBUG'},
         'channels':        {'handlers': ['console'],          'level': 'INFO'},
     },
+    
 }

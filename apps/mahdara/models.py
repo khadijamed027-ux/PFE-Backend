@@ -5,9 +5,11 @@ Utilisateur = get_user_model()
 
 
 class Mahdara(models.Model):
-    gerant        = models.OneToOneField(
-        Utilisateur, on_delete=models.CASCADE,
-        related_name='mahdara', limit_choices_to={'role': 'GERANT'}
+    gerant = models.ForeignKey(
+        Utilisateur,
+        on_delete=models.CASCADE,
+        related_name='mahdaras',
+        limit_choices_to={'role': 'GERANT'}
     )
     nom           = models.CharField(max_length=200)
     lieu          = models.CharField(max_length=300)

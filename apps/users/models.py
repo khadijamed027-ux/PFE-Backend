@@ -91,3 +91,58 @@ class ProfilEleve(models.Model):
 
     class Meta:
         verbose_name = "Profil Élève"
+
+class LienParentEleve(models.Model):
+    parent = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='enfants',
+        limit_choices_to={'role': RoleChoices.PARENT}
+    )
+    eleve = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='parents',
+        limit_choices_to={'role': RoleChoices.ELEVE}
+    )
+    # ✅ Nouveaux champs
+    niveau         = models.CharField(max_length=100, blank=True, default='مبتدئ')
+    nom_mahdara    = models.CharField(max_length=200, blank=True)
+    nom_enseignant = models.CharField(max_length=200, blank=True)
+    montant_mensuel = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0)
+    date_liaison   = models.DateTimeField(auto_now_add=True)
+    actif          = models.BooleanField(default=True)
+
+    class Meta:
+        unique_together = ['parent', 'eleve']
+        verbose_name    = "Lien Parent-Élève"
+
+    def __str__(self):
+        return f"{self.parent.nom_complet} → {self.eleve.nom_complet}"
+
+class LienParentEleve(models.Model):
+    """Liaison Parent ↔ Élève."""
+    parent          = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='enfants',
+        limit_choices_to={'role': RoleChoices.PARENT}
+    )
+    eleve           = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='parents',
+        limit_choices_to={'role': RoleChoices.ELEVE}
+    )
+    niveau          = models.CharField(max_length=50, default='مبتدئ')
+    hizb_debut      = models.IntegerField(default=1)
+    mahdara         = models.ForeignKey(
+        'mahdara.Mahdara', on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+    date_liaison    = models.DateTimeField(auto_now_add=True)
+    actif           = models.BooleanField(default=True)
+
+    class Meta:
+        unique_together = ['parent', 'eleve']
+        verbose_name    = "Lien Parent-Élève"
+
+    def __str__(self):
+        return f"{self.parent.nom_complet} → {self.eleve.nom_complet}"        

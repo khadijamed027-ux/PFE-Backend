@@ -8,7 +8,8 @@ from reportlab.lib import colors
 from reportlab.lib.units import cm
 import io
 from django.contrib.auth import get_user_model
-from apps.memorisation.models import Session, Recitation, Badge
+from apps.memorisation.models import Session, Badge
+from apps.recitation.models import Recitation
 from apps.finances.models import Paiement, StatutPaiement
 
 Utilisateur = get_user_model()
@@ -143,10 +144,9 @@ class RapportProgressionView(APIView):
             # 🔐 Get role from JWT payload
             role = request.auth.get("role") if request.auth else None
 
-            # ❌ Deny access if not GERANT
-            if role != "GERANT":
+            if role not in ["GERANT", "ENSEIGNANT"]:
                 return Response(
-                    {"error": "Accès refusé. Réservé au GERANT."},
+                    {"error": "Accès refusé. Réservé au Gérant ou Enseignant."},
                     status=403
                 )
 

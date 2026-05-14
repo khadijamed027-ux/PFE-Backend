@@ -1,179 +1,198 @@
+"""
+apps/memorisation/models.py
+"""
 from django.db import models
 from django.contrib.auth import get_user_model
+from django.utils import timezone
+from datetime import timedelta
 
 Utilisateur = get_user_model()
 
 
 class StatutSession(models.TextChoices):
-    EN_COURS    = 'EN_COURS',    'En cours'
-    MEMORISE    = 'MEMORISE',    'Mémorisé'
-    EN_REVISION = 'EN_REVISION', 'En révision'
+    EN_COURS  = 'EN_COURS',  'En cours'
+    MEMORISE  = 'MEMORISE',  'Mémorisé'
+    REVISION  = 'REVISION',  'En révision'
+    ABANDONNE = 'ABANDONNE', 'Abandonné'
 
 
 class Session(models.Model):
-    enseignant          = models.ForeignKey(
+    eleve      = models.ForeignKey(
         Utilisateur, on_delete=models.CASCADE,
-        related_name='sessions_enseignees',
-        limit_choices_to={'role': 'ENSEIGNANT'}
+        related_name='sessions'
     )
-    eleve               = models.ForeignKey(
-        Utilisateur, on_delete=models.CASCADE,
-        related_name='sessions_eleve',
-        limit_choices_to={'role': 'ELEVE'}
+    enseignant = models.ForeignKey(
+        Utilisateur, on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='sessions_enseignees'
     )
-    sourate             = models.CharField(max_length=100)
-    hizb                = models.CharField(max_length=50, blank=True)
-    numero_enseignement = models.IntegerField(default=1)
-    date                = models.DateTimeField(auto_now_add=True)
-    duree_minutes       = models.IntegerField(default=0)
-    statut              = models.CharField(
-        max_length=20, choices=StatutSession.choices,
+    sourate        = models.CharField(max_length=100)
+    hizb           = models.CharField(max_length=50, blank=True)
+    duree_minutes  = models.IntegerField(default=0)
+    commentaire    = models.TextField(blank=True)
+    statut         = models.CharField(
+        max_length=20,
+        choices=StatutSession.choices,
         default=StatutSession.EN_COURS
     )
-    commentaire         = models.TextField(blank=True)
-    nombre_cercles      = models.IntegerField(default=0)
+    date       = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = "Session"
         ordering = ['-date']
 
     def __str__(self):
-        return f"{self.eleve} - {self.sourate} ({self.date.date()})"
-
-
-class StatutRecitation(models.TextChoices):
-    EN_ATTENTE = 'EN_ATTENTE', 'En attente'
-    VALIDEE    = 'VALIDEE',    'Validée'
-    REJETEE    = 'REJETEE',    'Rejetée'
-    REVISION   = 'REVISION',   'Révision'
-
-
-class Recitation(models.Model):
-    session       = models.ForeignKey(Session, on_delete=models.CASCADE,
-                                      related_name='recitations')
-    eleve         = models.ForeignKey(
-        Utilisateur, on_delete=models.CASCADE,
-        related_name='recitations',
-        limit_choices_to={'role': 'ELEVE'}
-    )
-    audio_url     = models.URLField(blank=True)
-    transcription = models.TextField(blank=True)
-    score_ia      = models.FloatField(default=0.0)
-    mots_corrects = models.IntegerField(default=0)
-    fluidite      = models.FloatField(default=0.0)
-    statut        = models.CharField(
-        max_length=20, choices=StatutRecitation.choices,
-        default=StatutRecitation.EN_ATTENTE
-    )
-    commentaire_enseignant = models.TextField(blank=True)
-    date_heure    = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        verbose_name = "Récitation"
-        ordering = ['-date_heure']
-
-
-class TypeBadge(models.TextChoices):
-    HIZB_TERMINE = 'HIZB',     'Hizb terminé'
-    JUZ_TERMINE  = 'JUZ',      'Juz terminé'
-    HAFIZ        = 'HAFIZ',    'Hafiz'
-    SCORE_95     = 'SCORE_95', 'Score 95%+'
-
-
-class Badge(models.Model):
-    eleve          = models.ForeignKey(
-        Utilisateur, on_delete=models.CASCADE,
-        related_name='badges',
-        limit_choices_to={'role': 'ELEVE'}
-    )
-    type_badge     = models.CharField(max_length=20, choices=TypeBadge.choices)
-    description    = models.CharField(max_length=300)
-    date_obtention = models.DateTimeField(auto_now_add=True)
-    certificat_url = models.URLField(blank=True)
-
-    class Meta:
-        verbose_name = "Badge"
+        return f"Session {self.eleve} — {self.sourate}"
 
 
 class PlanMemorisation(models.Model):
     eleve           = models.OneToOneField(
         Utilisateur, on_delete=models.CASCADE,
-        related_name='plan_memorisation',
-        limit_choices_to={'role': 'ELEVE'}
+        related_name='plan_memorisation'
     )
-    prochain_rappel = models.DateTimeField(null=True, blank=True)
-    rythme_hebdo    = models.IntegerField(default=5)
+    hizb_actuel     = models.IntegerField(default=1)
     facilite        = models.FloatField(default=2.5)
-    intervalle_jours = models.IntegerField(default=1)
+    intervalle      = models.IntegerField(default=1)
     repetitions     = models.IntegerField(default=0)
+    prochain_rappel = models.DateField(default=timezone.now)
 
-    class Meta:
-        verbose_name = "Plan de mémorisation"
-
-    def calculer_prochain_rappel(self, score):
-        from django.utils import timezone
-        from datetime import timedelta
-        q = min(5, max(0, int(score / 20)))
+    def calculer_prochain_rappel(self, score: float):
+        q = int(score / 20)
         if q < 3:
             self.repetitions = 0
-            self.intervalle_jours = 1
+            self.intervalle  = 1
         else:
             if self.repetitions == 0:
-                self.intervalle_jours = 1
+                self.intervalle = 1
             elif self.repetitions == 1:
-                self.intervalle_jours = 6
+                self.intervalle = 6
             else:
-                self.intervalle_jours = round(self.intervalle_jours * self.facilite)
-            self.facilite = max(1.3, self.facilite + 0.1 - (5-q) * (0.08 + (5-q) * 0.02))
+                self.intervalle = round(self.intervalle * self.facilite)
+            self.facilite = max(
+                1.3,
+                self.facilite + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)
+            )
             self.repetitions += 1
-        self.prochain_rappel = timezone.now() + timedelta(days=self.intervalle_jours)
+        self.prochain_rappel = (
+            timezone.now() + timedelta(days=self.intervalle)
+        ).date()
         self.save()
         return self.prochain_rappel
 
+    def __str__(self):
+        return f"Plan {self.eleve}"
 
-class Tasbih(models.Model):
-    """المسبحة الرقمية"""
-    TYPE_CHOICES = [
-        ('SUBHANALLAH',   'سبحان الله'),
-        ('ALHAMDULILLAH', 'الحمد لله'),
-        ('ALLAHUAKBAR',   'الله أكبر'),
-        ('ASTAGHFIRULLAH','أستغفر الله'),
-        ('SALAWAT',       'الصلاة على النبي'),
-        ('CUSTOM',        'مخصص'),
-    ]
-    utilisateur  = models.ForeignKey(
+
+class TypeBadge(models.TextChoices):
+    PREMIER_HIZB = 'PREMIER_HIZB', 'Premier Hizb'
+    DIX_SESSIONS = 'DIX_SESSIONS', '10 Sessions'
+    SCORE_95     = 'SCORE_95',     'Score 95%+'
+    KHATMA       = 'KHATMA',       'Khatma complète'
+    REGULIER     = 'REGULIER',     'Régularité 30 jours'
+
+
+class Badge(models.Model):
+    eleve       = models.ForeignKey(
         Utilisateur, on_delete=models.CASCADE,
-        related_name='tasbihs'
+        related_name='badges'
     )
-    type_dhikr   = models.CharField(max_length=20, choices=TYPE_CHOICES,
-                                     default='SUBHANALLAH')
-    texte_custom = models.CharField(max_length=200, blank=True)
-    compte       = models.IntegerField(default=0)
-    objectif     = models.IntegerField(default=33)
-    date_creation = models.DateTimeField(auto_now_add=True)
-
-    def get_type_dhikr_display(self):
-        return dict(self.TYPE_CHOICES).get(self.type_dhikr, self.type_dhikr)
+    type_badge  = models.CharField(
+        max_length=50, choices=TypeBadge.choices
+    )
+    description = models.TextField(blank=True)
+    date_obtenu = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ['utilisateur', 'type_dhikr']
-        verbose_name = "مسبحة"
+        unique_together = ['eleve', 'type_badge']
+
+    def __str__(self):
+        return f"Badge {self.type_badge} — {self.eleve}"
 
 
 class KhattmaEleve(models.Model):
-    """عداد ختمات القرآن — شرط: بالتسجيل الصوتي"""
-    eleve          = models.ForeignKey(
+    """ختمة — Récitation complète du Coran."""
+    eleve              = models.ForeignKey(
         Utilisateur, on_delete=models.CASCADE,
-        related_name='khattmat',
-        limit_choices_to={'role': 'ELEVE'}
+        related_name='khattmat'
     )
-    numero_khattma = models.IntegerField(default=1)
-    date_debut     = models.DateTimeField(auto_now_add=True)
-    date_fin       = models.DateTimeField(null=True, blank=True)
-    complete       = models.BooleanField(default=False)
+    numero_khattma     = models.IntegerField(default=1)
+    date_debut         = models.DateField(auto_now_add=True)
+    date_fin           = models.DateField(null=True, blank=True)
+    complete           = models.BooleanField(default=False)
+    score_moyen        = models.FloatField(default=0.0)
     nb_sessions_vocales = models.IntegerField(default=0)
-    pourcentage    = models.FloatField(default=0.0)
 
     class Meta:
-        verbose_name = "ختمة"
-        ordering = ['-date_debut']       
+        ordering = ['-date_debut']
+
+    def __str__(self):
+        return f"Khatma {self.numero_khattma} — {self.eleve}"
+
+
+class Tasbih(models.Model):
+    """مسبحة رقمية."""
+    utilisateur = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='tasbihat'
+    )
+    type_dhikr  = models.CharField(max_length=50)
+    compte      = models.IntegerField(default=0)
+    objectif    = models.IntegerField(default=33)
+    updated_at  = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ['utilisateur', 'type_dhikr']
+
+    def __str__(self):
+        return f"Tasbih {self.type_dhikr} — {self.utilisateur}"
+
+class Presence(models.Model):
+    """Présence d'un élève à une session."""
+    eleve      = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='presences'
+    )
+    enseignant = models.ForeignKey(
+        Utilisateur, on_delete=models.SET_NULL,
+        null=True, related_name='presences_saisies'
+    )
+    date       = models.DateField(auto_now_add=True)
+    present    = models.BooleanField(default=True)
+    remarque   = models.TextField(blank=True)
+
+    class Meta:
+        unique_together = ['eleve', 'date']
+        ordering        = ['-date']
+
+    def __str__(self):
+        statut = 'حاضر' if self.present else 'غائب'
+        return f"{self.eleve.nom_complet} — {self.date} — {statut}"
+
+
+class RemarqueEnseignant(models.Model):
+    """Remarque d'un enseignant sur un élève."""
+    eleve      = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='remarques'
+    )
+    enseignant = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='remarques_faites'
+    )
+    contenu    = models.TextField()
+    date       = models.DateTimeField(auto_now_add=True)
+    type_remarque = models.CharField(
+        max_length=20,
+        choices=[
+            ('POSITIF',  'Positif'),
+            ('NEGATIF',  'Négatif'),
+            ('NEUTRE',   'Neutre'),
+        ],
+        default='NEUTRE'
+    )
+
+    class Meta:
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"Remarque {self.enseignant} → {self.eleve}"

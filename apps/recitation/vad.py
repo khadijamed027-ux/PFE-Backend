@@ -1,110 +1,110 @@
 """
-Voice Activity Detection — كشف الصوت
-يمنع إرسال الصمت إلى Whisper
+apps/recitation/vad.py
+VAD intelligent — détecte voix/silence automatiquement
 """
-import numpy as np
-from typing import Tuple
-
-
-def bytes_to_float32(audio_bytes: bytes) -> np.ndarray:
-    audio = np.frombuffer(audio_bytes, dtype=np.int16)
-    return audio.astype(np.float32) / 32768.0
-
-
-def calculer_energie(audio_bytes: bytes) -> float:
-    if not audio_bytes or len(audio_bytes) < 2:
-        return 0.0
-    try:
-        audio = bytes_to_float32(audio_bytes)
-        return float(np.sqrt(np.mean(audio ** 2)))
-    except Exception:
-        return 0.0
-
-
-def est_silence(audio_bytes: bytes, seuil: float = 0.01) -> bool:
-    if len(audio_bytes) < 100:
-        return True
-    return calculer_energie(audio_bytes) < seuil
-
-
-def filtrer_silence(
-    audio_bytes: bytes,
-    taille_fenetre: int = 1600,
-    seuil: float = 0.01
-) -> Tuple[bytes, bool]:
-    if len(audio_bytes) < taille_fenetre:
-        return audio_bytes, not est_silence(audio_bytes, seuil)
-
-    fenetres_avec_voix = []
-    contient_voix      = False
-
-    for i in range(0, len(audio_bytes), taille_fenetre):
-        fenetre = audio_bytes[i:i + taille_fenetre]
-        if not est_silence(fenetre, seuil):
-            fenetres_avec_voix.append(fenetre)
-            contient_voix = True
-
-    if contient_voix:
-        return b''.join(fenetres_avec_voix), True
-    return b'', False
+import collections
+import struct
 
 
 class VADBuffer:
-    """مخزن ذكي مع كشف الصوت"""
+    """
+    Détecte automatiquement début/fin de parole.
+    Comme Tarteel — utilisateur parle, ça analyse !
+    """
 
     def __init__(
         self,
-        seuil_silence:  float = 0.01,
-        silence_max_ms: int   = 500,
-        min_audio_ms:   int   = 300,
-        sample_rate:    int   = 16000,
+        seuil_silence   = 0.008,
+        silence_max_ms  = 600,
+        min_audio_ms    = 300,
+        sample_rate     = 16000,
     ):
-        self.seuil_silence = seuil_silence
-        self.silence_max   = int(silence_max_ms * sample_rate / 1000) * 2
-        self.min_audio     = int(min_audio_ms * sample_rate / 1000) * 2
-        self.sample_rate   = sample_rate
-        self.buffer_voix   = b''
-        self.silence_count = 0
-        self.en_parole     = False
+        self.seuil_silence  = seuil_silence
+        self.silence_max_ms = silence_max_ms
+        self.min_audio_ms   = min_audio_ms
+        self.sample_rate    = sample_rate
 
-    def ajouter(self, chunk: bytes) -> Tuple[bytes, str]:
-        audio_filtre, a_voix = filtrer_silence(
-            chunk, seuil=self.seuil_silence
-        )
+        # Buffer principal
+        self.buffer          = b''
+        self.silence_ms      = 0
+        self.en_parole       = False
+        self.buffer_parole   = b''
 
-        if a_voix:
-            self.en_parole     = True
-            self.silence_count = 0
-            self.buffer_voix  += audio_filtre
-            return None, 'parole'
+        # Taille frame 20ms
+        self.frame_size = int(sample_rate * 0.02 * 2)
 
-        elif self.en_parole:
-            self.silence_count += len(chunk)
+    def ajouter(self, audio: bytes):
+        """
+        Ajouter audio et retourner (audio_a_transcrire, etat)
+        etat: 'parole', 'silence', 'pret'
+        """
+        self.buffer += audio
 
-            if self.silence_count >= self.silence_max:
-                if len(self.buffer_voix) >= self.min_audio:
-                    audio_final      = self.buffer_voix
-                    self.buffer_voix = b''
-                    self.en_parole   = False
-                    self.silence_count = 0
-                    return audio_final, 'prêt'
-                else:
-                    self.buffer_voix   = b''
-                    self.en_parole     = False
-                    self.silence_count = 0
-            return None, 'parole'
+        audio_pret = None
+        etat       = 'silence'
 
-        return None, 'silence'
+        while len(self.buffer) >= self.frame_size:
+            frame = self.buffer[:self.frame_size]
+            self.buffer = self.buffer[self.frame_size:]
 
-    def forcer_traitement(self) -> bytes:
-        if len(self.buffer_voix) >= self.min_audio:
-            audio            = self.buffer_voix
-            self.buffer_voix = b''
-            self.en_parole   = False
+            # Calculer énergie RMS
+            rms = self._rms(frame)
+
+            if rms > self.seuil_silence:
+                # Voix détectée
+                self.en_parole   = True
+                self.silence_ms  = 0
+                self.buffer_parole += frame
+                etat = 'parole'
+            else:
+                # Silence
+                if self.en_parole:
+                    self.silence_ms += 20
+                    self.buffer_parole += frame
+
+                    # Silence trop long → fin de phrase
+                    if self.silence_ms >= self.silence_max_ms:
+                        duree_ms = len(self.buffer_parole) / 2 / self.sample_rate * 1000
+                        if duree_ms >= self.min_audio_ms:
+                            audio_pret         = self.buffer_parole
+                            self.buffer_parole = b''
+                            self.en_parole     = False
+                            self.silence_ms    = 0
+                            etat               = 'pret'
+                        else:
+                            self.buffer_parole = b''
+                            self.en_parole     = False
+
+        return audio_pret, etat
+
+    def forcer_traitement(self):
+        """Forcer traitement du buffer restant."""
+        if self.buffer_parole:
+            audio = self.buffer_parole
+            self.buffer_parole = b''
+            self.en_parole     = False
+            return audio
+        if self.buffer:
+            audio       = self.buffer
+            self.buffer = b''
             return audio
         return None
 
     def reset(self):
-        self.buffer_voix   = b''
-        self.silence_count = 0
+        self.buffer        = b''
+        self.buffer_parole = b''
         self.en_parole     = False
+        self.silence_ms    = 0
+
+    @staticmethod
+    def _rms(frame: bytes) -> float:
+        """Calculer énergie RMS d'une frame PCM16."""
+        if len(frame) < 2:
+            return 0.0
+        try:
+            count  = len(frame) // 2
+            shorts = struct.unpack(f'{count}h', frame[:count*2])
+            rms    = (sum(s*s for s in shorts) / count) ** 0.5
+            return rms / 32768.0
+        except Exception:
+            return 0.0
