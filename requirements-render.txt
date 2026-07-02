@@ -1,0 +1,123 @@
+# ════════════════════════════════════════════════════════
+# requirements-render.txt
+# نسخة خفيفة للاستضافة على Render (بدون مكتبات الذكاء الاصطناعي الثقيلة)
+# torch / faster-whisper / openai-whisper / ctranslate2 محذوفة (أكبر من ذاكرة Render)
+# مشروعك المحلي يبقى كاملاً — هذا الملف خاص بـ Render فقط
+# ════════════════════════════════════════════════════════
+
+# --- Django الأساسي ---
+Django==4.2.7
+asgiref==3.11.1
+sqlparse==0.5.5
+tzdata==2026.1
+pytz==2026.1.post1
+
+# --- REST API + Auth JWT ---
+djangorestframework==3.14.0
+djangorestframework-simplejwt==5.3.1
+PyJWT==2.12.1
+django-cors-headers==4.3.0
+django-filter==23.3
+drf-yasg==1.21.8
+inflection==0.5.1
+uritemplate==4.2.0
+packaging==26.1
+
+# --- WebSocket (Channels + Daphne ASGI) ---
+channels==4.3.2
+daphne==4.2.1
+autobahn==25.12.2
+Automat==25.4.16
+Twisted==25.5.0
+txaio==25.12.2
+constantly==23.10.4
+hyperlink==21.0.0
+incremental==24.11.0
+zope.interface==8.3
+service-identity==24.2.0
+
+# --- Celery (mode synchrone sur Render, sans Redis) ---
+celery==5.3.4
+django-celery-beat==2.9.0
+django_celery_results==2.6.0
+django-timezone-field==7.2.1
+kombu==5.6.2
+amqp==5.3.1
+billiard==4.2.4
+vine==5.1.0
+click==8.3.2
+click-didyoumean==0.3.1
+click-plugins==1.1.1.2
+click-repl==0.3.0
+prompt_toolkit==3.0.52
+wcwidth==0.6.0
+python-crontab==3.3.0
+cron-descriptor==1.4.5
+redis==5.0.1
+
+# --- PostgreSQL ---
+psycopg2-binary==2.9.12
+
+# --- Config (.env) ---
+python-decouple==3.8
+
+# --- Audio helpers (vad / comparaison_warsh) ---
+numpy==2.4.4
+scipy==1.17.1
+
+# --- PDF (rapports) ---
+reportlab==4.0.7
+
+# --- Images ---
+pillow==10.4.0
+
+# --- Téléphone ---
+phonenumbers==8.13.25
+
+# --- Firebase (OTP + notifications) ---
+firebase-admin==6.2.0
+google-api-core==2.30.3
+google-api-python-client==2.194.0
+google-auth==2.49.2
+google-auth-httplib2==0.3.1
+google-cloud-core==2.5.1
+google-cloud-firestore==2.27.0
+google-cloud-storage==3.10.1
+google-crc32c==1.8.0
+google-resumable-media==2.8.2
+googleapis-common-protos==1.74.0
+grpcio==1.80.0
+grpcio-status==1.80.0
+proto-plus==1.27.2
+protobuf==6.33.6
+httplib2==0.31.2
+pyasn1==0.6.3
+pyasn1_modules==0.4.2
+
+# --- AWS S3 (stockage fichiers) ---
+boto3==1.29.0
+botocore==1.32.7
+s3transfer==0.7.0
+jmespath==1.1.0
+
+# --- Réseau / utilitaires ---
+requests==2.33.1
+httpx==0.28.1
+httpcore==1.0.9
+h11==0.16.0
+anyio==4.13.0
+urllib3==2.0.7
+idna==3.11
+certifi==2026.2.25
+charset-normalizer==3.4.7
+cryptography==46.0.7
+cffi==2.0.0
+pycparser==3.0
+pyOpenSSL==26.0.0
+six==1.17.0
+python-dateutil==2.9.0.post0
+PyYAML==6.0.3
+colorama==0.4.6
+
+# --- Servir les fichiers statiques (admin/swagger) ---
+whitenoise==6.6.0

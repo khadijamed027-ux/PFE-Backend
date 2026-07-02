@@ -15,6 +15,10 @@ urlpatterns = [
     # المسبحة
     path('tasbih/',            tasbih_views.TasbihView.as_view(),       name='tasbih'),
     path('tasbih/reset/',      tasbih_views.TasbihResetView.as_view(),  name='tasbih-reset'),
-    path('presence/', views.PresenceView.as_view(),  name='presence'),
-    path('remarque/', views.RemarqueView.as_view(),  name='remarque'),
+    # الحضور
+    path('presence/',          views.PresenceView.as_view(),            name='presence'),
+    path('presence/notifier/', views.NotifierPresenceView.as_view(),    name='presence-notifier'),  # ✅ جديد
+    # الملاحظات
+    path('remarque/',          views.RemarqueView.as_view(),            name='remarque'),
+    path('revisions/', views.RevisionsAujourdhuiView.as_view(), name='revisions'),
 ]

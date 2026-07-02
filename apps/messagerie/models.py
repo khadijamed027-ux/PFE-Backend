@@ -13,15 +13,23 @@ class Conversation(models.Model):
         Utilisateur, on_delete=models.CASCADE,
         related_name='conversations_p2'
     )
+    # ✅ الطالب الذي تخصّه المحادثة (لفصل محادثات الأبناء)
+    eleve            = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE,
+        null=True, blank=True,
+        related_name='conversations_concernant'
+    )
     date_creation    = models.DateTimeField(auto_now_add=True)
     derniere_activite = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ['participant1', 'participant2']
+        # ✅ محادثة فريدة لكل (والد، معلم، طالب)
+        unique_together = ['participant1', 'participant2', 'eleve']
         verbose_name = "Conversation"
 
     def __str__(self):
-        return f"{self.participant1} ↔ {self.participant2}"
+        suffix = f" (بخصوص {self.eleve.nom_complet})" if self.eleve else ""
+        return f"{self.participant1} ↔ {self.participant2}{suffix}"
 
 
 class Message(models.Model):

@@ -12,6 +12,9 @@ urlpatterns = [
     path('lier-enfant/',                   views.LierEnfantView.as_view(),        name='lier-enfant'),
     path('mes-enfants/',                   views.MesEnfantsView.as_view(),        name='mes-enfants'),
     path('enfant/<int:pk>/',               views.DetailEnfantView.as_view(),      name='detail-enfant'),
-    path('inscrire-enseignant/', views.InscrireEnseignantView.as_view(),
-     name='inscrire-enseignant'),
+    path('inscrire-enseignant/',           views.InscrireEnseignantView.as_view(), name='inscrire-enseignant'),
+    # ✅ المدير يضيف المعلم مباشرة
+    path('ajouter-enseignant/',            views.AjouterEnseignantView.as_view(), name='ajouter-enseignant'),
+    path('enseignants/<int:pk>/supprimer/', views.SupprimerEnseignantView.as_view(), name='supprimer-enseignant'),
+    path('eleves/<int:pk>/supprimer/',     views.SupprimerEleveView.as_view(),    name='supprimer-eleve'),
 ]

@@ -60,3 +60,12 @@ def creer_notification(destinataire, type_notif, titre, message, data_extra=None
         message=message,
         data_extra=data_extra or {}
     )
+
+class NbNonLuesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        nb = Notification.objects.filter(
+            destinataire=request.user, lue=False
+        ).count()
+        return Response({'non_lues': nb})    

@@ -52,8 +52,9 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
 
 
 class ProfilGerant(models.Model):
-    utilisateur  = models.OneToOneField(Utilisateur, on_delete=models.CASCADE,
-                                        related_name='profil_gerant')
+    utilisateur  = models.OneToOneField(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='profil_gerant')
     niveau_acces = models.CharField(max_length=50, default='COMPLET')
 
     class Meta:
@@ -61,8 +62,9 @@ class ProfilGerant(models.Model):
 
 
 class ProfilEnseignant(models.Model):
-    utilisateur       = models.OneToOneField(Utilisateur, on_delete=models.CASCADE,
-                                             related_name='profil_enseignant')
+    utilisateur       = models.OneToOneField(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='profil_enseignant')
     specialite        = models.CharField(max_length=200, blank=True)
     score_test_coran  = models.FloatField(default=0.0)
     valide_par_gerant = models.BooleanField(default=False)
@@ -72,8 +74,9 @@ class ProfilEnseignant(models.Model):
 
 
 class ProfilParent(models.Model):
-    utilisateur    = models.OneToOneField(Utilisateur, on_delete=models.CASCADE,
-                                          related_name='profil_parent')
+    utilisateur    = models.OneToOneField(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='profil_parent')
     adresse        = models.TextField(blank=True)
     moyen_paiement = models.CharField(max_length=50, default='ESPECES')
 
@@ -82,8 +85,11 @@ class ProfilParent(models.Model):
 
 
 class ProfilEleve(models.Model):
-    utilisateur      = models.OneToOneField(Utilisateur, on_delete=models.CASCADE,
-                                            related_name='profil_eleve')
+    utilisateur      = models.OneToOneField(
+        Utilisateur, on_delete=models.CASCADE,
+        related_name='profil_eleve')
+    telephone_parent = models.CharField(
+        max_length=20, blank=True, null=True)
     date_naissance   = models.DateField(null=True, blank=True)
     niveau           = models.CharField(max_length=100, blank=True)
     pourcentage_memo = models.FloatField(default=0.0)
@@ -92,7 +98,9 @@ class ProfilEleve(models.Model):
     class Meta:
         verbose_name = "Profil Élève"
 
+
 class LienParentEleve(models.Model):
+    """Liaison Parent ↔ Élève."""
     parent = models.ForeignKey(
         Utilisateur, on_delete=models.CASCADE,
         related_name='enfants',
@@ -103,14 +111,15 @@ class LienParentEleve(models.Model):
         related_name='parents',
         limit_choices_to={'role': RoleChoices.ELEVE}
     )
-    # ✅ Nouveaux champs
-    niveau         = models.CharField(max_length=100, blank=True, default='مبتدئ')
-    nom_mahdara    = models.CharField(max_length=200, blank=True)
-    nom_enseignant = models.CharField(max_length=200, blank=True)
-    montant_mensuel = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0)
-    date_liaison   = models.DateTimeField(auto_now_add=True)
-    actif          = models.BooleanField(default=True)
+    niveau             = models.CharField(max_length=50, default='مبتدئ')
+    hizb_debut         = models.IntegerField(default=1)
+    mahdara            = models.ForeignKey(
+        'mahdara.Mahdara', on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+    date_liaison       = models.DateTimeField(auto_now_add=True)
+    attente_validation = models.BooleanField(default=True)
+    actif              = models.BooleanField(default=True)
 
     class Meta:
         unique_together = ['parent', 'eleve']
@@ -119,30 +128,45 @@ class LienParentEleve(models.Model):
     def __str__(self):
         return f"{self.parent.nom_complet} → {self.eleve.nom_complet}"
 
-class LienParentEleve(models.Model):
-    """Liaison Parent ↔ Élève."""
-    parent          = models.ForeignKey(
+
+# ✅ StatutDemande AVANT DemandeInscription
+class StatutDemande(models.TextChoices):
+    EN_ATTENTE_PAIEMENT = 'EN_ATTENTE_PAIEMENT', 'En attente paiement'
+    PAIEMENT_EN_ATTENTE = 'PAIEMENT_EN_ATTENTE', 'Paiement envoyé'
+    PAIEMENT_VALIDE     = 'PAIEMENT_VALIDE',     'Paiement validé'
+    VALIDEE             = 'VALIDEE',             'Validée'
+    REJETEE             = 'REJETEE',             'Rejetée'
+
+
+class DemandeInscription(models.Model):
+    parent = models.ForeignKey(
         Utilisateur, on_delete=models.CASCADE,
-        related_name='enfants',
-        limit_choices_to={'role': RoleChoices.PARENT}
+        related_name='demandes_inscription'
     )
-    eleve           = models.ForeignKey(
+    eleve = models.ForeignKey(
         Utilisateur, on_delete=models.CASCADE,
-        related_name='parents',
-        limit_choices_to={'role': RoleChoices.ELEVE}
+        related_name='demandes_eleve'
     )
-    niveau          = models.CharField(max_length=50, default='مبتدئ')
-    hizb_debut      = models.IntegerField(default=1)
-    mahdara         = models.ForeignKey(
-        'mahdara.Mahdara', on_delete=models.SET_NULL,
-        null=True, blank=True
+    mahdara = models.ForeignKey(
+        'mahdara.Mahdara', on_delete=models.CASCADE
     )
-    date_liaison    = models.DateTimeField(auto_now_add=True)
-    actif           = models.BooleanField(default=True)
+    niveau    = models.CharField(max_length=50)
+    hizb_debut = models.IntegerField(default=1)
+
+    paiement_valide     = models.BooleanField(default=False)
+    inscription_validee = models.BooleanField(default=False)
+
+    # ✅ StatutDemande défini avant — plus d'erreur
+    statut = models.CharField(
+        max_length=30,
+        choices=StatutDemande.choices,
+        default=StatutDemande.EN_ATTENTE_PAIEMENT,
+    )
+
+    date_creation = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ['parent', 'eleve']
-        verbose_name    = "Lien Parent-Élève"
+        verbose_name = "Demande d'inscription"
 
     def __str__(self):
-        return f"{self.parent.nom_complet} → {self.eleve.nom_complet}"        
+        return f"{self.parent.nom_complet} → {self.eleve.nom_complet}"

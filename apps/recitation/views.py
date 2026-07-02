@@ -245,3 +245,56 @@ def _verifier_badge_score(eleve):
                     "sur 3 sessions"
                 )
             )
+
+# ══════════════════════════════════════════════════════
+# أضف هذا الـ class في نهاية apps/recitation/views.py
+# ══════════════════════════════════════════════════════
+
+class DerniereRecitationView(APIView):
+    """
+    GET /api/recitation/eleve/<eleve_id>/derniere/
+    آخر 5 تسميعات للطالب مع أخطائه — للمعلم
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, eleve_id):
+        from apps.recitation.models import Recitation
+        from django.contrib.auth import get_user_model
+        Utilisateur = get_user_model()
+
+        # ✅ الأخطاء التفصيلية للمعلم والمدير فقط — ليست للوالد
+        if request.user.role not in ('ENSEIGNANT', 'GERANT'):
+            return Response(
+                {'error': 'هذه المعلومات للمعلم فقط'},
+                status=403
+            )
+
+        try:
+            eleve = Utilisateur.objects.get(pk=eleve_id)
+        except Utilisateur.DoesNotExist:
+            return Response({'error': 'Élève introuvable'}, status=404)
+
+        recitations = Recitation.objects.filter(
+            eleve_id=eleve_id
+        ).select_related('session').order_by('-date_heure')[:5]
+
+        data = []
+        for r in recitations:
+            data.append({
+                'id':            r.id,
+                'sourate':       r.session.sourate if r.session else '',
+                'score':         round(r.score_ia, 1),
+                'statut':        r.statut,
+                # ✅ الأخطاء محفوظة في commentaire_enseignant
+                'erreurs':       r.commentaire_enseignant or 'لا أخطاء',
+                'mots_corrects': r.mots_corrects,
+                'transcription': r.transcription[:200] if r.transcription else '',
+                'date':          str(r.date_heure)[:16],
+            })
+
+        return Response({
+            'eleve':       eleve.nom_complet,
+            'eleve_id':    eleve_id,
+            'recitations': data,
+            'total':       len(data),
+        })

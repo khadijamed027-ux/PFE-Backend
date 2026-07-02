@@ -18,7 +18,8 @@ ALLOWED_HOSTS = [
     '127.0.0.1',
     '.ngrok-free.app',
     '.ngrok-free.dev',
-    'legend-await-overthrow.ngrok-free.dev'
+    'legend-await-overthrow.ngrok-free.dev',
+    '.onrender.com',
 ]
 
 # ── Applications ──────────────────────────────────────────────────────────────
@@ -55,6 +56,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -142,6 +145,8 @@ CORS_ALLOWED_ORIGINS = config(
 # ── Celery (tâches asynchrones) ────────────────────────────────────────────────
 CELERY_BROKER_URL        = config('REDIS_URL', default='redis://localhost:6379/0')
 CELERY_RESULT_BACKEND    = config('REDIS_URL', default='redis://localhost:6379/0')
+CELERY_TASK_ALWAYS_EAGER = config('CELERY_EAGER', default=False, cast=bool)
+CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_ACCEPT_CONTENT    = ['json']
 CELERY_TASK_SERIALIZER   = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
@@ -175,6 +180,7 @@ MASRVI_API_KEY  = config('MASRVI_API_KEY',  default='')
 # ── Fichiers statiques & médias ────────────────────────────────────────────────
 STATIC_URL  = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 MEDIA_URL   = '/media/'
 MEDIA_ROOT  = BASE_DIR / 'media'
 
@@ -267,3 +273,21 @@ LOGGING = {
     },
     
 }
+# ══════════════════════════════════════════════════════
+# ⬇️ أضف هذا في نهاية config/settings.py
+# إعدادات SMS — خدمة Chinguisoft
+# ══════════════════════════════════════════════════════
+
+# 🔴 الآن (قبل الدفع): False → الرمز يُطبع في الـ terminal فقط (مجاني)
+# 🟢 بعد الدفع: غيّره إلى True → SMS حقيقي يُرسل تلقائياً
+CHINGUISOFT_ENABLED = config('CHINGUISOFT_ENABLED', default=False, cast=bool)
+
+# المفاتيح من حساب Chinguisoft (صفحة SMS → تطبيقك)
+# املأها بعد إنشاء التطبيق على chinguisoft.com
+CHINGUISOFT_VALIDATION_KEY = config('CHINGUISOFT_VALIDATION_KEY', default='')
+CHINGUISOFT_TOKEN          = config('CHINGUISOFT_TOKEN',          default='')
+
+# هل يظهر الرمز في رد الـ API؟
+# 🔴 الآن: True (مفيد للاختبار — يظهر otp_dev في التطبيق)
+# 🟢 بعد الدفع: False (الرمز يصل عبر SMS فقط — أكثر أماناً)
+OTP_SHOW_IN_RESPONSE = config('OTP_SHOW_IN_RESPONSE', default=True, cast=bool)

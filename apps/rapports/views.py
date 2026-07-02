@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from apps.memorisation.models import Session, Badge
 from apps.recitation.models import Recitation
 from apps.finances.models import Paiement, StatutPaiement
-
+from apps.users.models import LienParentEleve
 Utilisateur = get_user_model()
 
 
@@ -140,29 +140,80 @@ class RapportProgressionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, eleve_id):
-        try:
-            # 🔐 Get role from JWT payload
-            role = request.auth.get("role") if request.auth else None
 
-            if role not in ["GERANT", "ENSEIGNANT"]:
+        user = request.user
+        role = user.role
+
+        try:
+            eleve = Utilisateur.objects.get(
+                pk=eleve_id,
+                role='ELEVE'
+            )
+
+        except Utilisateur.DoesNotExist:
+            return Response(
+                {'error': 'Élève introuvable'},
+                status=404
+            )
+
+        # ─────────────────────────────
+        # GERANT → accès total
+        # ─────────────────────────────
+        if role == 'GERANT':
+            pass
+
+        # ─────────────────────────────
+        # ENSEIGNANT → فقط طلابه
+        # ─────────────────────────────
+        # في apps/rapports/views.py — استبدل شرط ENSEIGNANT بـ:
+        elif role == 'ENSEIGNANT':
+            from apps.mahdara.models import MahdaraEnseignant, MahdaraEleve
+            # ✅ التحقق من المحضرة بدلاً من Session
+            dans_mahdara = MahdaraEleve.objects.filter(
+                eleve=eleve,
+                mahdara__enseignants__enseignant=request.user,
+                mahdara__enseignants__actif=True
+            ).exists()
+            if not dans_mahdara:
+                return Response({'error': 'Cet élève ne vous appartient pas'}, status=403)
+        # ─────────────────────────────
+        # PARENT → فقط أبناءه
+        # ─────────────────────────────
+        elif role == 'PARENT':
+
+            existe = LienParentEleve.objects.filter(
+                parent=user,
+                eleve=eleve,
+                actif=True
+            ).exists()
+
+            if not existe:
                 return Response(
-                    {"error": "Accès refusé. Réservé au Gérant ou Enseignant."},
+                    {'error': 'Cet élève ne vous appartient pas'},
                     status=403
                 )
 
-            # ✅ Continue if authorized
-            eleve = Utilisateur.objects.get(pk=eleve_id, role='ELEVE')
+        else:
+            return Response(
+                {'error': 'Accès refusé'},
+                status=403
+            )
 
-        except Utilisateur.DoesNotExist:
-            return Response({'error': 'Élève introuvable'}, status=404)
-
+        # ─────────────────────────────
+        # Génération PDF
+        # ─────────────────────────────
         buffer = generer_pdf_progression(eleve)
-        response = HttpResponse(buffer, content_type='application/pdf')
+
+        response = HttpResponse(
+            buffer,
+            content_type='application/pdf'
+        )
+
         response['Content-Disposition'] = (
             f'attachment; filename="rapport_{eleve.telephone}.pdf"'
         )
-        return response
 
+        return response
 
 class DashboardGerantView(APIView):
     permission_classes = [IsAuthenticated]
@@ -172,7 +223,7 @@ class DashboardGerantView(APIView):
         enseignants = Utilisateur.objects.filter(role='ENSEIGNANT')
         parents     = Utilisateur.objects.filter(role='PARENT')
         sessions    = Session.objects.all()
-        paiements   = Paiement.objects.filter(statut=StatutPaiement.CONFIRME)
+        paiements   = Paiement.objects.filter(statut=StatutPaiement.VALIDE)
         total_paie  = sum(float(p.montant) for p in paiements)
 
         return Response({

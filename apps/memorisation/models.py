@@ -56,6 +56,12 @@ class PlanMemorisation(models.Model):
     repetitions     = models.IntegerField(default=0)
     prochain_rappel = models.DateField(default=timezone.now)
 
+    # ✅ حفظ تقدم الختمة
+    sourate_actuelle = models.CharField(
+        max_length=100, default='Al-Faatiha'
+    )
+    ayah_actuelle = models.IntegerField(default=1)
+
     def calculer_prochain_rappel(self, score: float):
         q = int(score / 20)
         if q < 3:
@@ -145,6 +151,7 @@ class Tasbih(models.Model):
 
     def __str__(self):
         return f"Tasbih {self.type_dhikr} — {self.utilisateur}"
+
 
 class Presence(models.Model):
     """Présence d'un élève à une session."""

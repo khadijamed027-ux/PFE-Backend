@@ -11,9 +11,6 @@ from .serializers import MahdaraSerializer
 Utilisateur = get_user_model()
 
 
-# =========================
-# Mahdara LIST + CREATE
-# =========================
 class MahdaraListCreateView(generics.ListCreateAPIView):
     serializer_class = MahdaraSerializer
     permission_classes = [IsAuthenticated]
@@ -25,9 +22,6 @@ class MahdaraListCreateView(generics.ListCreateAPIView):
         serializer.save(gerant=self.request.user)
 
 
-# =========================
-# Mahdara DETAIL
-# =========================
 class MahdaraDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -38,15 +32,15 @@ class MahdaraDetailView(APIView):
             return Response({'error': 'Mahdara introuvable'}, status=404)
 
         return Response({
-            'id': mahdara.id,
-            'nom': mahdara.nom,
-            'lieu': mahdara.lieu,
-            'reglement': mahdara.reglement,
-            'description': mahdara.description,
-            'frais_mensuel': str(mahdara.frais_mensuel),
-            'gerant': mahdara.gerant.nom_complet,
-            'date_creation': str(mahdara.date_creation),
-            'nb_eleves': mahdara.eleves.filter(actif=True).count(),
+            'id':             mahdara.id,
+            'nom':            mahdara.nom,
+            'lieu':           mahdara.lieu,
+            'reglement':      mahdara.reglement,
+            'description':    mahdara.description,
+            'frais_mensuel':  str(mahdara.frais_mensuel),
+            'gerant':         mahdara.gerant.nom_complet,
+            'date_creation':  str(mahdara.date_creation),
+            'nb_eleves':      mahdara.eleves.filter(actif=True).count(),
             'nb_enseignants': mahdara.enseignants.filter(actif=True).count(),
         })
 
@@ -64,9 +58,6 @@ class MahdaraDetailView(APIView):
         return Response({'message': 'Mahdara mise à jour', 'nom': mahdara.nom})
 
 
-# =========================
-# AJOUT ELEVE
-# =========================
 class AjouterEleveView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -76,7 +67,7 @@ class AjouterEleveView(APIView):
         except Mahdara.DoesNotExist:
             return Response({'error': 'Mahdara introuvable'}, status=404)
 
-        eleve_id = request.data.get('eleve_id')
+        eleve_id      = request.data.get('eleve_id')
         enseignant_id = request.data.get('enseignant_id')
 
         try:
@@ -96,31 +87,10 @@ class AjouterEleveView(APIView):
 
 
 class ListeMahdaraPubliqueView(APIView):
-    """GET /api/mahdara/publique/ — Liste mahdara pour les parents."""
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request):
-        from .models import Mahdara
-        mahdaras = Mahdara.objects.all()
-        data = []
-        for m in mahdaras:
-            data.append({
-                'id':            m.id,
-                'nom':           m.nom,
-                'adresse':       getattr(m, 'adresse', ''),
-                'frais_mensuel': float(getattr(m, 'frais_mensuel', 0) or 0),
-                'enseignant':    m.enseignant.nom_complet if hasattr(m, 'enseignant') and m.enseignant else 'غير محدد',
-                'nb_eleves':     getattr(m, 'eleves', m.__class__.objects).filter(
-                    id=m.id).count() if hasattr(m, 'eleves') else 0,
-            })
-        return Response(data)        
-
-
-class ListeMahdaraPubliqueView(APIView):
+    """GET /api/mahdara/publique/ — قائمة المحاضر للوالدين."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        from .models import Mahdara, MahdaraEnseignant
         mahdaras = Mahdara.objects.filter(actif=True)
         data = []
         for m in mahdaras:
@@ -129,10 +99,7 @@ class ListeMahdaraPubliqueView(APIView):
             ).select_related('enseignant')
 
             enseignants_list = [
-                {
-                    'id':  l.enseignant.id,
-                    'nom': l.enseignant.nom_complet,
-                }
+                {'id': l.enseignant.id, 'nom': l.enseignant.nom_complet}
                 for l in liens
             ]
 
@@ -143,8 +110,73 @@ class ListeMahdaraPubliqueView(APIView):
                 'description':   m.description,
                 'frais_mensuel': float(m.frais_mensuel or 0),
                 'enseignants':   enseignants_list,
-                # Premier enseignant pour affichage rapide
                 'enseignant':    enseignants_list[0]['nom']
                                  if enseignants_list else 'غير محدد',
             })
-        return Response(data)       
+        return Response(data)
+
+
+class MahdarasEnseignantView(APIView):
+    """
+    GET /api/mahdara/mes-mahdaras/ — محاضر المعلم
+    ✅ يُرجع الحقول التي يقرأها Flutter: id, nom, nb_eleves
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'ENSEIGNANT':
+            return Response({'error': 'Réservé aux enseignants'}, status=403)
+
+        mahdaras_liens = MahdaraEnseignant.objects.filter(
+            enseignant=request.user, actif=True
+        ).select_related('mahdara')
+
+        data = []
+        for ml in mahdaras_liens:
+            mahdara = ml.mahdara
+            nb = MahdaraEleve.objects.filter(mahdara=mahdara).count()
+            data.append({
+                'id':        mahdara.id,    # ✅ Flutter يقرأ 'id'
+                'nom':       mahdara.nom,   # ✅ Flutter يقرأ 'nom'
+                'lieu':      mahdara.lieu,
+                'nb_eleves': nb,            # ✅ Flutter يقرأ 'nb_eleves'
+            })
+
+        return Response(data)
+
+
+class ElevesParMahdaraView(APIView):
+    """GET /api/mahdara/<id>/eleves/ — طلاب محضرة المعلم"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, mahdara_id):
+        from apps.memorisation.models import Session
+
+        lien = MahdaraEnseignant.objects.filter(
+            enseignant=request.user,
+            mahdara_id=mahdara_id,
+            actif=True
+        ).first()
+
+        if not lien and request.user.role != 'GERANT':
+            return Response({'error': 'Accès refusé'}, status=403)
+
+        eleves_mahdara = MahdaraEleve.objects.filter(
+            mahdara_id=mahdara_id
+        ).select_related('eleve')
+
+        data = []
+        for me in eleves_mahdara:
+            eleve    = me.eleve
+            sessions = Session.objects.filter(eleve=eleve)
+            last     = sessions.order_by('-date').first()
+            data.append({
+                'eleve_id':  eleve.id,
+                'eleve':     eleve.nom_complet,
+                'telephone': eleve.telephone,
+                'sourate':   last.sourate if last else '',
+                'statut':    last.statut  if last else '',
+                'sessions':  sessions.count(),
+                'memorises': sessions.filter(statut='MEMORISE').count(),
+            })
+        return Response(data)

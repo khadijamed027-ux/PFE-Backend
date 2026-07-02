@@ -26,34 +26,56 @@ class DemandeOTPSerializer(serializers.Serializer):
 
 class VerificationOTPSerializer(serializers.Serializer):
     """Étape 2 : vérifier l'OTP et retourner les tokens JWT."""
+    
     telephone = serializers.CharField(max_length=20)
     code_otp  = serializers.CharField(max_length=6)
 
     def validate(self, data):
-        telephone = data['telephone'].replace(' ', '').replace('-', '')
-        try:
-            user = Utilisateur.objects.get(telephone=telephone)
-        except Utilisateur.DoesNotExist:
-            raise serializers.ValidationError("Numéro de téléphone introuvable.")
 
-        if user.otp_code != data['code_otp']:
-            raise serializers.ValidationError("Code OTP incorrect.")
+        telephone = data['telephone']
+
+        # ✅ Nettoyage numéro
+        telephone = telephone.replace('+222', '')
+        telephone = telephone.replace(' ', '')
+        telephone = telephone.replace('-', '')
+
+        try:
+            user = Utilisateur.objects.get(
+                telephone=telephone
+            )
+
+        except Utilisateur.DoesNotExist:
+            raise serializers.ValidationError(
+                "Numéro de téléphone introuvable."
+            )
+
+        # ✅ DEBUG
+        print("OTP reçu :", data['code_otp'])
+        print("OTP DB   :", user.otp_code)
+
+        if str(user.otp_code) != str(data['code_otp']):
+            raise serializers.ValidationError(
+                "Code OTP incorrect."
+            )
 
         if user.otp_expiry and timezone.now() > user.otp_expiry:
-            raise serializers.ValidationError("Code OTP expiré. Demandez un nouveau code.")
+            raise serializers.ValidationError(
+                "Code OTP expiré. Demandez un nouveau code."
+            )
 
         data['user'] = user
         return data
 
     def get_tokens(self, user):
         refresh = RefreshToken.for_user(user)
+
         refresh['role'] = user.role
         refresh['nom']  = user.nom_complet
+
         return {
             'refresh': str(refresh),
             'access':  str(refresh.access_token),
         }
-
 
 class UtilisateurSerializer(serializers.ModelSerializer):
     nom_complet = serializers.ReadOnlyField()
@@ -95,6 +117,10 @@ class InscriptionSerializer(serializers.Serializer):
     nom       = serializers.CharField(max_length=100)
     prenom    = serializers.CharField(max_length=100)
     role      = serializers.ChoiceField(choices=RoleChoices.choices)
+    telephone_parent = serializers.CharField(
+        required=False,
+        allow_blank=True
+    )
 
     def validate_telephone(self, value):
         value = value.replace(' ', '').replace('-', '')
@@ -119,7 +145,38 @@ class InscriptionSerializer(serializers.Serializer):
         elif role == RoleChoices.PARENT:
             ProfilParent.objects.create(utilisateur=user)
         elif role == RoleChoices.ELEVE:
-            ProfilEleve.objects.create(utilisateur=user)
+            profil = ProfilEleve.objects.create(
+            utilisateur=user,
+            telephone_parent=validated_data.get(
+                'telephone_parent',
+                ''
+            )
+        )
+
+        # ✅ Liaison automatique parent ↔ élève
+        telephone_parent = validated_data.get(
+            'telephone_parent',
+            ''
+        )
+
+        if telephone_parent:
+
+            parent = Utilisateur.objects.filter(
+                telephone=telephone_parent,
+                role=RoleChoices.PARENT
+            ).first()
+
+            if parent:
+                from .models import LienParentEleve
+
+                LienParentEleve.objects.get_or_create(
+                    parent=parent,
+                    eleve=user,
+                    defaults={
+                        'niveau': 'مبتدئ',
+                        'hizb_debut': 1,
+                    }
+                )
 
         # Générer OTP
         otp = str(random.randint(100000, 999999))

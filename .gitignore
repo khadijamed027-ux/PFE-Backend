@@ -1,0 +1,36 @@
+# Secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+ENV/
+
+# Django
+*.log
+db.sqlite3
+db.sqlite3-journal
+/media/
+/staticfiles/
+logs/
+
+# Credentials
+firebase-credentials.json
+google-credentials.json
+*.pem
+*.key
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Migrations cache (optionnel - garde les migrations)
+# */migrations/__pycache__/
+.env
+node_modules/ 

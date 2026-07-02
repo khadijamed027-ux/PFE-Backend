@@ -59,6 +59,14 @@ class Paiement(models.Model):
     date_validation  = models.DateTimeField(null=True, blank=True)
     motif_rejet      = models.TextField(blank=True)
 
+    demande_inscription = models.ForeignKey(
+        'users.DemandeInscription',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='paiements'
+    )
+
     class Meta:
         verbose_name = "Paiement"
         ordering = ['-date_transaction']
